@@ -2,7 +2,7 @@ from dataclasses import dataclass
 import torch
 from torch import nn
 from torch.nn import functional as F
-from backend.config import INIT_STD, IGNORE_INDEX
+from .config import INIT_STD, IGNORE_INDEX
 
 
 @dataclass
@@ -32,7 +32,7 @@ class CausalSelfAttention(nn.Module):
         self.proj = nn.Linear(config.n_embd, config.n_embd)
         self.resid_dropout = nn.Dropout(config.dropout)
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def forward(self, x: torch.Tensor, cache: dict | None = None) -> torch.Tensor:
         '''
         Chaque position ne consulte que les tokens précédents et elle-même.
         '''
@@ -47,11 +47,19 @@ class CausalSelfAttention(nn.Module):
         k = k.view(batch_size, sequence_length, self.n_head, self.head_dim).transpose(1, 2)
         v = v.view(batch_size, sequence_length, self.n_head, self.head_dim).transpose(1, 2)
 
+        # En génération, chaque couche réutilise les clés et valeurs du texte déjà lu.
+        if cache is not None:
+            if self in cache:
+                prev_k, prev_v = cache[self]
+                k = torch.cat((prev_k, k), dim=2)
+                v = torch.cat((prev_v, v), dim=2)
+            cache[self] = k, v
+
         # pas de dropout en génération
         attention_dropout = self.dropout if self.training else 0.0
 
-        # calcul de l'attention avec mise à l'échelle et masque causal: modèle ne doit pas pouvoir voir les tokens qui suivent
-        attention_output = F.scaled_dot_product_attention(q, k, v, is_causal=True, dropout_p=attention_dropout)
+        # Le dernier token seul peut consulter tout le contexte, sans masque.
+        attention_output = F.scaled_dot_product_attention(q, k, v, is_causal=sequence_length > 1, dropout_p=attention_dropout)
 
         # on rassemble les 8 têtes pour revenir à 512 dimensions
         attention_output = attention_output.transpose(1, 2).contiguous().view(batch_size, sequence_length, channels)
@@ -75,12 +83,12 @@ class TransformerBlock(nn.Module):
         # FFN: passage de 512 à 2048 puis retour à 512
         self.ffn = nn.Sequential(nn.Linear(config.n_embd, 4*config.n_embd), nn.GELU(), nn.Linear(4*config.n_embd, config.n_embd), nn.Dropout(config.dropout))
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def forward(self, x: torch.Tensor, cache: dict | None = None) -> torch.Tensor:
         '''
         Applique les deux sous-couches avec leurs connexions résiduelles.
         '''
         normalized_input = self.ln_1(x)
-        attention_output = self.attn(normalized_input)
+        attention_output = self.attn(normalized_input, cache)
 
         # connexion résiduelle pour garder l'information de départ
         x = x+attention_output
@@ -146,7 +154,7 @@ class MiniGPT(nn.Module):
             if isinstance(module, nn.Linear) and module.bias is not None:
                 nn.init.zeros_(module.bias)
 
-    def forward(self, idx: torch.Tensor, targets: torch.Tensor|None = None) -> tuple:
+    def forward(self, idx: torch.Tensor, targets: torch.Tensor | None = None, *, cache: dict | None = None) -> tuple:
         '''
         Renvoie les logits et, si disponibles, la loss des cibles non masquées.
         '''
@@ -156,10 +164,12 @@ class MiniGPT(nn.Module):
         if seq>self.block_size:
             raise ValueError(f"Séquence {seq} > contexte max {self.block_size}")
 
-        positions = torch.arange(seq, device=idx.device)
+        # Après la trame, seul le token qui vient d'être ajouté reste à traiter.
+        start = seq - 1 if cache else 0
+        positions = torch.arange(start, seq, device=idx.device)
 
         # récupération des embeddings des tokens et de leurs positions
-        token_embeddings = self.token_embedding(idx)
+        token_embeddings = self.token_embedding(idx[:, start:])
         position_embeddings = self.position_embedding(positions)
 
         # addition des deux embeddings pour prendre en compte l'ordre des tokens
@@ -167,7 +177,8 @@ class MiniGPT(nn.Module):
         x = self.dropout(x)
 
         # passage dans les 8 blocs Transformer
-        x = self.blocks(x)
+        for block in self.blocks:
+            x = block(x, cache)
         x = self.ln_final(x)
 
         # on obtient un score pour chaque token du vocab

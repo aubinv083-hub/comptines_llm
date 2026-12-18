@@ -1,6 +1,6 @@
 import re
 from tokenizers import Tokenizer
-from backend.config import NGRAM_PENALTIES, ENDING_BONUS, SENTENCE_REPETITION_PENALTY, SHORT_STORY_PENALTY, MIN_SCORE_TOKENS
+from .config import NGRAM_PENALTIES, ENDING_BONUS, SENTENCE_REPETITION_PENALTY, SHORT_STORY_PENALTY, MIN_SCORE_TOKENS
 
 def repetition_rate(words: list[str], n: int) -> float:
     '''

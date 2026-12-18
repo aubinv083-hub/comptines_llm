@@ -1,12 +1,12 @@
 from pathlib import Path # gestion des chemins
 from unittest.mock import Mock # création de fausse fonction dont les appels peuvent être contrôlés
-import pytest # gestion des tests_unitaires
+import pytest # gestion des tests
 import streamlit as st
 from streamlit.testing.v1 import AppTest # simulation de l'execution de l'interface
 from MiniGPT.backend import config, generation, loader # accès à différents modules
 
 
-INTERFACE = Path(__file__).resolve().parents[1] / "frontend" / "interface.py" # on récupère le chemin vers l'interface
+INTERFACE = Path(__file__).resolve().parents[1] / "MiniGPT/frontend/interface.py" # on récupère le chemin vers l'interface'
 
 
 @pytest.fixture # préparation de l'environnement de test'
@@ -20,11 +20,11 @@ def interface(monkeypatch):
     monkeypatch.setattr(loader, "load_model", Mock()) # simulation du model (architecture présente)
     monkeypatch.setattr(generation, "generate_story", Mock(return_value="La lune sourit.")) # on impose une réponse prédéfinie  à ma fonction de génération qui est "la lune sourit"
 
-    st.cache_resource.clear() # on vide la mémoire du cache
+    st.cache_resource.clear() # on vide la mémoir du cache
     try:
         app = AppTest.from_file(str(INTERFACE)).run() # on lance une représentation de l'interface
         assert not app.exception # vérifie qu'aucune exception non gérée n'est apparue au démarrage de l'interface.
-        yield app # transmission de l'interface pour les tests_unitaires
+        yield app # transmission de l'interface pour les tests
     finally:
         st.cache_resource.clear() # une fois que le test est terminé, le cache est vidé, même si le test a échoué
 

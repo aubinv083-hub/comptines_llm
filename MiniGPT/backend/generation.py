@@ -1,8 +1,9 @@
+import re
 import torch
 from tokenizers import Tokenizer
-from backend.model import MiniGPT
-from backend.scoring import score_story
-from backend.config import REPETITION_WINDOW
+from .model import MiniGPT
+from .scoring import score_story
+from .config import REPETITION_WINDOW
 
 @torch.inference_mode()
 def generate_text(model: MiniGPT, tokenizer: Tokenizer, prompt: str, max_new_tokens: int, min_new_tokens: int, temperature: float, top_k: int, top_p: float, repetition_penalty: float, seed: int) -> str:
@@ -19,11 +20,12 @@ def generate_text(model: MiniGPT, tokenizer: Tokenizer, prompt: str, max_new_tok
     ids = [tokenizer.token_to_id("[BOS]")]+tokenizer.encode(prompt, add_special_tokens=False).ids
     generated = torch.tensor([ids], device=device)
     new_ids = []
+    cache = {}
     model.eval()
 
     # génération d'un token à la fois
     for _ in range(max_new_tokens):
-        logits, _ = model(generated)
+        logits, _ = model(generated, cache=cache)
         scores = logits[0, -1].float().clone()
 
         # pénalité sur les tokens récemment générés pour éviter les répétitions
@@ -73,6 +75,8 @@ def generate_story(model: MiniGPT, tokenizer: Tokenizer, trame: str, *, n_candid
     # limite la génération à la place dispo dans le contexte (dont BOS)
     prompt_length = len(tokenizer.encode(trame, add_special_tokens=False).ids)
     available_tokens = model.block_size-prompt_length-1
+    if available_tokens < min_new_tokens:
+        raise ValueError(f"Début trop long ({prompt_length} tokens). Réduis-le à {model.block_size - min_new_tokens - 1} tokens maximum.")
     max_new_tokens = min(max_new_tokens, available_tokens)
 
     # vérification des paramètres avant la génération
@@ -89,4 +93,9 @@ def generate_story(model: MiniGPT, tokenizer: Tokenizer, trame: str, *, n_candid
 
     # garde la meilleure continuation non vide
     best = max(candidates, key=lambda s: (bool(s), score_story(s, trame, tokenizer, name_penalty)))
+
+    # Si la limite de tokens coupe une phrase, on s'arrête à la dernière phrase complète.
+    endings = list(re.finditer(r'[.!?…](?:\s*[»”"])?', best))
+    if endings:
+        best = best[:endings[-1].end()]
     return trame.strip()+"\n\n"+best
