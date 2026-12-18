@@ -13,6 +13,7 @@ class GPTConfig:
     n_head: int
     n_layer: int
     dropout: float
+    ffn_dim: int = 1408
 
 
 class CausalSelfAttention(nn.Module):
@@ -68,6 +69,23 @@ class CausalSelfAttention(nn.Module):
         return self.resid_dropout(projected_output)
 
 
+class SwiGLU(nn.Module):
+    def __init__(self, config: GPTConfig) -> None:
+        '''
+        FFN avec porte: silu(gate(x)) * up(x), puis retour à 512.
+        '''
+        super().__init__()
+        self.gate = nn.Linear(config.n_embd, config.ffn_dim)
+        self.up = nn.Linear(config.n_embd, config.ffn_dim)
+        self.down = nn.Linear(config.ffn_dim, config.n_embd)
+        self.dropout = nn.Dropout(config.dropout)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # la porte décide quelle part de l'information passe
+        hidden = F.silu(self.gate(x))*self.up(x)
+        return self.dropout(self.down(hidden))
+
+
 class TransformerBlock(nn.Module):
     def __init__(self, config: GPTConfig) -> None:
         '''
@@ -80,8 +98,8 @@ class TransformerBlock(nn.Module):
         self.attn = CausalSelfAttention(config)
         self.ln_2 = nn.LayerNorm(config.n_embd)
 
-        # FFN: passage de 512 à 2048 puis retour à 512
-        self.ffn = nn.Sequential(nn.Linear(config.n_embd, 4*config.n_embd), nn.GELU(), nn.Linear(4*config.n_embd, config.n_embd), nn.Dropout(config.dropout))
+        # FFN SwiGLU: passage de 512 à 1408 puis retour à 512
+        self.ffn = SwiGLU(config)
 
     def forward(self, x: torch.Tensor, cache: dict | None = None) -> torch.Tensor:
         '''

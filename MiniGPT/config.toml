@@ -1,18 +1,14 @@
-# Configuration de MiniGPT_Story_FR.
-
-# /!\ GENERATION_SETTINGS : Paramètres à modifier si vous voulez adapter la génération sans modifier le modèle /!\
-
-
 [environment]
 SEED = 1
 
 [paths]
 ARTIFACTS = "artifacts"
-MODEL_PATH = "artifacts/model.pt" # Préentrainement
-FT_MODEL_PATH = "artifacts/ft_model.pt" # Fine tuning étape 1
-FT2_MODEL_PATH = "artifacts/ft2_model.pt" # Fine tuning étape 2
+MODEL_PATH = "artifacts/model_swiglu.pt"
+FT_MODEL_PATH = "artifacts/ft_model_swiglu.pt"
+FT2_MODEL_PATH = "artifacts/ft2_model_swiglu.pt"
 TOKENIZER_PATH = "artifacts/tokenizer.json"
-HISTORY_PATH = "artifacts/training_history.json"
+HISTORY_PATH = "artifacts/training_history_swiglu.json"
+
 
 [architecture]
 VOCAB_SIZE = 4000
@@ -44,7 +40,7 @@ BPE_MIN_FREQUENCY = 2
 TOKENIZATION_BATCH_SIZE = 512
 
 [pretraining]
-PRETRAIN_STEPS = 60000
+PRETRAIN_STEPS = 12000
 PRETRAIN_LR = 0.0001
 PRETRAIN_WARMUP = 200
 PRETRAIN_EVAL_INTERVAL = 500
@@ -95,3 +91,25 @@ min_new_tokens = 50
 max_new_tokens = 350
 name_penalty = 3.0
 seed = 30
+
+# interface streamlit
+
+[streamlit.server]
+address = "127.0.0.1" # limite l'accès au serveur à la machine locale
+showEmailPrompt = false # désactive la demande d'adresse e-mail lors de l'ouverture de l'interface
+
+[streamlit.client]
+toolbarMode = "minimal" # réduction de la barre d'outils de streamlit
+
+[streamlit.theme] # définition de l'apparence graphique de l'interface
+base = "light"
+backgroundColor = "#FBF8F1"
+secondaryBackgroundColor = "#FFFEFB"
+textColor = "#1C3249"
+primaryColor = "#B54820"
+borderColor = "#D9D0C0"
+showWidgetBorder = true
+headingFont = "serif"
+headingFontSizes = ["3rem", "2rem", "1.45rem"]
+baseRadius = "12px"
+buttonRadius = "8px"
