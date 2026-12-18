@@ -1,0 +1,43 @@
+/* Mise en page générale de l'interface*/
+.stMainBlockContainer { padding-top: 4.5rem; } /* espace de 4.5rem au-dessus du premier contenu de ma page */
+.stMain h1 { padding-top: .5rem; }/* balise html h1 + ajout d'un espace au-dessus'*/
+.stMain hr { margin: 1rem 0; } /* défini les marges extérieurs */
+
+.marque {
+    color: #b53e20; /*couleur rouge orangé*/
+    font-weight: 700; /*Texte en gras*/
+    font-size: .82rem; /*Taille de la police*/
+    letter-spacing: .16em;/*Espacement entre les lettres*/
+    text-transform: uppercase; /* affiche le texte en majuscules */
+}
+
+.st-key-trame textarea, .histoire {
+    font: 1.2rem/1.7 Georgia, serif;
+    overflow-wrap: anywhere; /* autorise la coupure des mots trop longs pour éviter un débordement de page */
+} /* Taille de la police , hauteur de ligne égale à 1,7 fois la taille de la police, Georgia -> police principal, serif -> police secondaire si Georgia n'est pas disponible' */
+
+.st-key-trame textarea {
+    padding: 1.1rem 1.35rem;
+} /* marge intérieur de la zone d'écriture de l'interface */
+
+.histoire {
+    white-space: pre-wrap;
+} /* le texte revient à la ligne*/
+
+.histoire::first-letter {
+    float: left;
+    color: #b54820;
+    font-size: 3.6rem;
+    line-height: 1;
+    margin-right: .4rem;
+} /* paramètre de la première lettre du texte, la lettrine */
+
+@media (max-width: 640px) {
+    .stMainBlockContainer { padding-top: 2rem; }
+    .stMain h1 { font-size: 2.45rem; padding: 0; }
+    .stMain h3 { font-size: 1.16rem; }
+    .stMain hr { margin: .5rem 0; }
+    .stMain .st-key-generer { flex-basis: 100%; }
+    .st-key-generer .stButton, .st-key-generer button { width: 100%; }
+    .st-key-trame textarea, .histoire { font-size: 1.06rem; }
+} /* activation de la mise en page adaptative pour les appareils mobiles */
